@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HRM Portal — Role-Based Access Testing Demo</title>
+<style>
+  :root { --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb; --green:#047857; --greenbg:#d1fae5; --red:#b91c1c; --redbg:#fee2e2; --blue:#1d4ed8; --bluebg:#dbeafe; --amber:#92400e; --amberbg:#fef3c7; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); line-height:1.55; background:#f9fafb; }
+  .wrap { max-width:1060px; margin:0 auto; padding:0 20px 60px; }
+  header { background:#111827; color:#fff; padding:34px 0 28px; }
+  header .wrap { padding-bottom:0; }
+  header h1 { font-size:28px; line-height:1.25; }
+  header p { color:#d1d5db; margin-top:8px; max-width:760px; }
+  .badge { display:inline-block; background:#f59e0b; color:#111827; font-weight:700; font-size:12px; letter-spacing:.04em; padding:3px 10px; border-radius:999px; margin-bottom:12px; }
+  .notice { background:var(--amberbg); border:1px solid #fcd34d; color:var(--amber); border-radius:8px; padding:12px 16px; margin:22px 0; font-size:14px; }
+  .notice strong { display:block; margin-bottom:2px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:24px; margin-top:22px; }
+  h2 { font-size:20px; margin-bottom:6px; }
+  h3 { font-size:16px; margin:18px 0 8px; }
+  .sub { color:var(--muted); font-size:14px; margin-bottom:14px; }
+  .roles { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 6px; }
+  .role-btn { border:1px solid var(--line); background:#fff; border-radius:999px; padding:8px 14px; font-size:13.5px; cursor:pointer; color:var(--ink); }
+  .role-btn:hover { border-color:var(--blue); }
+  .role-btn.active { background:var(--blue); border-color:var(--blue); color:#fff; font-weight:600; }
+  .role-meta { background:#f3f4f6; border-radius:8px; padding:12px 16px; margin:12px 0 16px; font-size:14px; }
+  .role-meta b { color:var(--blue); }
+  .counts { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .count { flex:1; min-width:130px; border-radius:8px; padding:12px 16px; font-size:14px; }
+  .count b { display:block; font-size:22px; }
+  .count.ok { background:var(--greenbg); color:var(--green); }
+  .count.no { background:var(--redbg); color:var(--red); }
+  .count.tot { background:var(--bluebg); color:var(--blue); }
+  table.matrix { width:100%; border-collapse:collapse; font-size:13.5px; }
+  table.matrix th, table.matrix td { border:1px solid var(--line); padding:9px 8px; text-align:center; }
+  table.matrix th { background:#f3f4f6; font-weight:600; }
+  table.matrix td.mod { text-align:left; font-weight:600; white-space:nowrap; }
+  td.allow { background:var(--greenbg); color:var(--green); font-weight:700; }
+  td.deny { background:#f9fafb; color:#9ca3af; }
+  td.deny::after { content:""; }
+  .legend { font-size:13px; color:var(--muted); margin-top:10px; }
+  .legend span { display:inline-block; margin-right:16px; }
+  .sw { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px; margin-right:5px; }
+  .sw.g { background:var(--greenbg); border:1px solid var(--green); }
+  .sw.r { background:#f9fafb; border:1px solid #d1d5db; }
+  .steps { counter-reset:s; list-style:none; }
+  .steps li { counter-increment:s; padding:10px 0 10px 44px; position:relative; border-bottom:1px solid #f3f4f6; }
+  .steps li:last-child { border-bottom:0; }
+  .steps li::before { content:counter(s); position:absolute; left:0; top:10px; width:28px; height:28px; border-radius:50%; background:var(--blue); color:#fff; font-weight:700; font-size:14px; text-align:center; line-height:28px; }
+  .steps b { display:block; }
+  .steps p { color:var(--muted); font-size:14px; }
+  table.bugs { width:100%; border-collapse:collapse; font-size:14px; }
+  table.bugs th, table.bugs td { border:1px solid var(--line); padding:10px 12px; text-align:left; vertical-align:top; }
+  table.bugs th { background:#f3f4f6; }
+  .sev { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:999px; white-space:nowrap; }
+  .sev.high { background:var(--redbg); color:var(--red); }
+  .sev.med { background:var(--amberbg); color:var(--amber); }
+  .sev.low { background:var(--bluebg); color:var(--blue); }
+  .files { list-style:none; }
+  .files li { padding:8px 0; border-bottom:1px solid #f3f4f6; font-size:14.5px; }
+  .files li:last-child { border-bottom:0; }
+  .files code { background:#f3f4f6; padding:2px 6px; border-radius:4px; font-size:13px; }
+  footer { color:var(--muted); font-size:13px; text-align:center; margin-top:28px; }
+  footer a { color:var(--blue); }
+  @media (max-width:640px){ header h1{font-size:22px;} table.matrix{font-size:12px;} table.matrix td.mod{white-space:normal;} }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <span class="badge">SAMPLE DEMO — QA DELIVERABLE, NOT THE CLIENT'S SYSTEM</span>
+    <h1>Role-Based HRM Portal Testing</h1>
+    <p>Interactive permission-matrix demo for the Freelancer gig “Role-Based HRM Portal Testing”. It shows <strong>how I test role-based access</strong>: a 9-role × 10-module matrix, a reproducible test plan, and a consolidated permissions-gap report — the exact deliverables the brief asks for.</p>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="notice">
+    <strong>Read this first — what this demo is and is not</strong>
+    Every permission shown below is a <strong>sample matrix built from standard HRM RBAC practice</strong> to demonstrate methodology. It is <strong>not</strong> the client's actual configuration, and no finding on this page is a real finding on the client's portal. The real engagement would start by mapping the client's actual roles and permissions, then testing each cell for real.
+  </div>
+
+  <section id="matrix">
+    <h2>1 · Interactive permission matrix — 9 roles × 10 modules</h2>
+    <p class="sub">Pick a role. Each cell shows whether that role may perform the action on the module. A denied cell is expected behaviour — the test verifies the portal actually enforces it (HTTP 403 / hidden action), not just hides the menu item.</p>
+    <div class="roles" id="rolePicker"></div>
+    <div class="role-meta" id="roleMeta"></div>
+    <div class="counts">
+      <div class="count ok"><b id="cAllow">–</b> actions allowed</div>
+      <div class="count no"><b id="cDeny">–</b> actions denied</div>
+      <div class="count tot"><b>50</b> permission checks per role</div>
+    </div>
+    <table class="matrix">
+      <thead><tr><th style="text-align:left">Module</th><th>View</th><th>Add</th><th>Edit</th><th>Approve</th><th>Delete</th></tr></thead>
+      <tbody id="matrixBody"></tbody>
+    </table>
+    <p class="legend">
+      <span><i class="sw g"></i>✓ Allowed — role may perform this action</span>
+      <span><i class="sw r"></i>✕ Denied — role must be blocked (menu hidden <em>and</em> direct access returns 403)</span>
+    </p>
+  </section>
+
+  <section id="approach">
+    <h2>2 · How I would test your portal</h2>
+    <p class="sub">Manual, reproducible, evidence-first. No automated scanner can judge whether a permission <em>should</em> exist — every check below is executed by hand against a real login for each role.</p>
+    <ol class="steps">
+      <li><b>Map the real matrix (Day 1)</b><p>Confirm the 9 roles and every module with you, then build the expected-permission matrix from your policy — not from what the UI happens to show. Any cell where policy and UI disagree becomes a test case.</p></li>
+      <li><b>90-scenario pass (Days 1–3)</b><p>10 modules × 9 roles, one scenario per role-module pair, each executed twice: once through the UI and once by direct URL/API call. A menu item that is hidden but still reachable by URL is a fail, not a pass.</p></li>
+      <li><b>Initial findings within the first few days</b><p>A first consolidated report after the initial pass — every confirmed gap with steps to reproduce, expected vs actual, and a screenshot — so your dev team can start fixing while I finish the edge-case sweep.</p></li>
+      <li><b>Screenshot evidence for every fail</b><p>Each failed step ships with a screenshot (or screen recording for multi-step flows) showing the role, the URL, and the result. No fail is reported without visual proof.</p></li>
+      <li><b>Edge-case sweep for data exposure (Days 4–5)</b><p>Cross-role ID guessing (changing /employees/123 to /employees/124), self-approval, export/print endpoints, search filters that leak other departments' data, and stale sessions after a role change. These are where real data leaks hide.</p></li>
+      <li><b>Final consolidated report (Day 6–7)</b><p>One shareable export: full pass/fail table, a prioritised bug and permissions-gap list for the dev team, and a retest checklist so every fix can be verified in one pass.</p></li>
+    </ol>
+  </section>
+
+  <section id="findings">
+    <h2>3 · Sample bug &amp; permissions-gap report</h2>
+    <p class="sub">Illustrative examples only — written against <strong>demo data</strong> to show the report format. These are <strong>not</strong> findings on the client's system.</p>
+    <table class="bugs">
+      <thead><tr><th>ID</th><th>Severity</th><th>Finding (sample)</th><th>Role / Module</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>BUG-01</strong></td>
+          <td><span class="sev high">HIGH</span></td>
+          <td><strong>Employee can view another employee's salary via direct URL.</strong> Opening <code>/employees/1042/salary</code> while logged in as Employee returns the full salary record (HTTP 200) instead of 403. Menu hides the link, but the route is unguarded. <em>Expected:</em> 403 for any employee other than self. <em>Evidence:</em> screenshot + request log attached in the real report.</td>
+          <td>Employee / Employee Records</td>
+        </tr>
+        <tr>
+          <td><strong>BUG-02</strong></td>
+          <td><span class="sev med">MEDIUM</span></td>
+          <td><strong>Department Head can approve their own leave request.</strong> The Approve button is enabled on a leave request the manager submitted themselves; approval succeeds and the request moves to Approved. <em>Expected:</em> self-approval blocked, routed to the next approver.</td>
+          <td>Dept. Head / Leave</td>
+        </tr>
+        <tr>
+          <td><strong>BUG-03</strong></td>
+          <td><span class="sev med">MEDIUM</span></td>
+          <td><strong>Payroll role reaches System Settings by direct URL.</strong> The settings menu is hidden for Payroll/Accounts, but <code>/settings/general</code> loads the page (read-only; Save is blocked server-side). Route should return 403 for non-admin roles.</td>
+          <td>Payroll / System Settings</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="legend">In the real engagement each row links to its test case (e.g. BUG-01 ↔ TC-07, BUG-02 ↔ TC-12) and to its screenshot. Severity follows impact: data exposure = High, workflow bypass = Medium, UI-only inconsistency = Low.</p>
+  </section>
+
+  <section id="deliverables">
+    <h2>4 · What you receive</h2>
+    <ul class="files">
+      <li><code>TEST-PLAN.md</code> — 18 reproducible test cases covering all 9 roles and all 10 module areas (2 marked FAIL, linked to the sample bugs above).</li>
+      <li><code>PROPOSAL-DRAFT.md</code> — the bid proposal for this gig (timeline and price as drafted).</li>
+      <li><strong>Full engagement deliverables:</strong> concise reproducible test cases, clear pass/fail results, consolidated bug/permissions-gap report for the dev team, screenshots for failed steps, shareable export, edge cases that could expose data flagged.</li>
+    </ul>
+  </section>
+
+  <footer>
+    Demo built for the Freelancer gig “Role-Based HRM Portal Testing” (Project 40843857).<br>
+    Matrix and findings are samples demonstrating methodology — not the client's actual configuration or real findings.<br>
+    <a href="https://github.com/Scynun/hrm-portal-testing-demo">github.com/Scynun/hrm-portal-testing-demo</a>
+  </footer>
+</div>
+
+<script>
+var MODULES = [
+  ["records","Employee Records"],["documents","Documents"],["leave","Leave"],
+  ["attendance","Attendance"],["recruitment","Recruitment"],["performance","Performance"],
+  ["payroll","Payroll"],["reports","Reports"],["settings","System Settings"],["audit","Audit Logs"]
+];
+var ACTIONS = ["V","A","E","P","D"];
+var ACTION_NAMES = {V:"View",A:"Add",E:"Edit",P:"Approve",D:"Delete"};
+// Sample RBAC defaults (standard HRM practice). V=View A=Add E=Edit P=Approve D=Delete
+var PERMS = {
+  "Director / CEO":        {scope:"All modules, view + approve. No add/edit/delete — approvals only.", records:"V",documents:"V",leave:"VP",attendance:"V",recruitment:"VP",performance:"VP",payroll:"VP",reports:"V",settings:"V",audit:"V"},
+  "Super Admin":           {scope:"Full access to every module and every action.", records:"VAEPD",documents:"VAEPD",leave:"VAEPD",attendance:"VAEPD",recruitment:"VAEPD",performance:"VAEPD",payroll:"VAEPD",reports:"VAEPD",settings:"VAEPD",audit:"VAEPD"},
+  "HR Admin":              {scope:"Full HR operations; payroll view-only; system settings limited to view/edit.", records:"VAED",documents:"VAED",leave:"VAEP",attendance:"VAEP",recruitment:"VAEPD",performance:"VAEP",payroll:"V",reports:"V",settings:"VE",audit:"V"},
+  "HR Executive / Recruiter": {scope:"Recruitment end-to-end; no payroll, system settings, or audit-log access.", records:"V",documents:"VA",leave:"V",attendance:"V",recruitment:"VAEPD",performance:"V",payroll:"",reports:"V",settings:"",audit:""},
+  "Department Head / Manager": {scope:"Team-scoped: own department only. Approves leave, attendance and performance for direct reports.", records:"V",documents:"V",leave:"VAP",attendance:"VP",recruitment:"V",performance:"VAEP",payroll:"V",reports:"V",settings:"",audit:""},
+  "Payroll / Accounts":    {scope:"Payroll end-to-end; everything else view-only or denied.", records:"V",documents:"V",leave:"V",attendance:"V",recruitment:"",performance:"V",payroll:"VAEP",reports:"V",settings:"",audit:"V"},
+  "Employee":              {scope:"Own data only — own record, own leave, own attendance, own payslip.", records:"V",documents:"V",leave:"VA",attendance:"V",recruitment:"",performance:"V",payroll:"V",reports:"",settings:"",audit:""},
+  "IT / Asset Admin":      {scope:"System settings and asset data; no HR transaction access.", records:"V",documents:"V",leave:"",attendance:"V",recruitment:"",performance:"",payroll:"",reports:"V",settings:"VAEPD",audit:"V"},
+  "Auditor (read-only)":   {scope:"Read-only across all modules. No add, edit, approve, or delete anywhere.", records:"V",documents:"V",leave:"V",attendance:"V",recruitment:"V",performance:"V",payroll:"V",reports:"V",settings:"V",audit:"V"}
+};
+var ROLES = Object.keys(PERMS);
+var current = "HR Admin";
+function renderRoles(){
+  var p = document.getElementById("rolePicker");
+  p.innerHTML = "";
+  ROLES.forEach(function(r){
+    var b = document.createElement("button");
+    b.className = "role-btn" + (r===current ? " active" : "");
+    b.textContent = r;
+    b.onclick = function(){ current = r; render(); };
+    p.appendChild(b);
+  });
+}
+function render(){
+  renderRoles();
+  var perm = PERMS[current];
+  document.getElementById("roleMeta").innerHTML = "<b>" + current + "</b> — " + perm.scope;
+  var allow = 0, deny = 0, body = "";
+  MODULES.forEach(function(m){
+    var key = m[0], label = m[1], got = perm[key] || "";
+    body += "<tr><td class=\"mod\">" + label + "</td>";
+    ACTIONS.forEach(function(a){
+      if (got.indexOf(a) !== -1) { allow++; body += "<td class=\"allow\">✓ Allowed</td>"; }
+      else { deny++; body += "<td class=\"deny\">✕ Denied</td>"; }
+    });
+    body += "</tr>";
+  });
+  document.getElementById("matrixBody").innerHTML = body;
+  document.getElementById("cAllow").textContent = allow;
+  document.getElementById("cDeny").textContent = deny;
+}
+render();
+</script>
+</body>
+</html>
